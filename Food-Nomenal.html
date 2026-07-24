@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food-Nomenal - Global Budget Encyclopedia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #fffdf5; scroll-behavior: smooth; overflow-x: hidden; }
+
+        /* --- LOGO: BIG POT WITH STARS --- */
+        .logo-box { position: relative; width: 65px; height: 65px; display: flex; align-items: center; justify-content: center; margin-right: 5px; }
+        .star-big { position: absolute; top: -12px; right: -2px; font-size: 20px; color: white; transform: rotate(20deg); text-shadow: 0 0 10px rgba(255,255,255,0.5); }
+        .star-small { position: absolute; top: -5px; left: -5px; font-size: 12px; color: white; transform: rotate(-25deg); opacity: 0.9; }
+        .star-tiny { position: absolute; top: 10px; right: -8px; font-size: 8px; color: #fbbf24; transform: rotate(10deg); }
+
+        /* --- UI COMPONENTS --- */
+        .recipe-card {
+            background-color: white; border-radius: 2rem; padding: 1.5rem;
+            border: 2px solid #f3f4f6; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; display: flex; flex-direction: column; height: 100%; position: relative;
+        }
+        .recipe-card:hover { background-color: #10b981; border-color: #059669; transform: translateY(-8px); box-shadow: 0 20px 30px -10px rgba(16, 185, 129, 0.5); }
+        .recipe-card:hover h3, .recipe-card:hover .card-desc, .recipe-card:hover .country-badge { color: white !important; }
+        .recipe-card:hover .country-badge { background-color: rgba(255,255,255,0.2) !important; }
+
+        .switch { position: relative; display: inline-block; width: 44px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #06b6d4; }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        #ai-window { display: none; position: fixed; bottom: 90px; right: 20px; width: 350px; height: 500px; background: white; border-radius: 1.5rem; box-shadow: 0 20px 50px rgba(0,0,0,0.15); z-index: 1000; flex-direction: column; border: 1px solid #e5e7eb; overflow: hidden; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- NAVIGATION -->
+    <nav class="bg-emerald-900 text-white sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 h-20 flex justify-between items-center">
+            <div class="flex items-center cursor-pointer" onclick="closeGuide()">
+                <div class="logo-box">
+                    <i class="fas fa-star star-big"></i><i class="fas fa-star star-small"></i><i class="fas fa-star star-tiny"></i>
+                    <svg viewBox="0 0 24 24" class="w-12 h-12 fill-emerald-400 drop-shadow-md">
+                        <path d="M3 12h18v4c0 2.8-2.2 5-5 5H8c-2.8 0-5-2.2-5-5v-4z"/>
+                        <g transform="translate(2, 11) rotate(-45)"><path d="M0 0h18c.6 0 1-.4 1-1s-.4-1-1-1H0c-.6 0-1 .4-1 1s.4 1 1 1z"/><rect x="8" y="-4" width="3" height="3" rx="1"/></g>
+                    </svg>
+                </div>
+                <span class="font-black text-2xl tracking-tighter uppercase ml-2">FOOD-NOMENAL</span>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <div id="langToggleContainer" class="hidden">
+                    <button onclick="toggleLanguage()" class="bg-emerald-700 hover:bg-emerald-600 px-4 py-1.5 rounded-full border border-emerald-500 text-xs font-black transition-all flex items-center gap-2">
+                        <i class="fas fa-language text-lg"></i><span id="currentLangLabel">EN</span>
+                    </button>
+                </div>
+
+                <div class="bg-emerald-600 hover:bg-emerald-500 rounded-full px-5 py-2 flex items-center border border-emerald-400 shadow-lg">
+                    <i class="fas fa-map-marker-alt text-xs text-amber-300 mr-2"></i>
+                    <select id="locationSelect" onchange="updateLocation()" class="bg-transparent text-xs font-bold text-white outline-none cursor-pointer appearance-none pr-2">
+                        <option value="us" class="text-black" selected>USA ($)</option>
+                        <option value="vn" class="text-black">Vietnam (₫)</option>
+                        <option value="jp" class="text-black">Japan (¥)</option>
+                    </select>
+                    <i class="fas fa-chevron-down text-[10px] text-emerald-200 ml-1"></i>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- MAIN VIEW -->
+    <main id="mainContent" class="max-w-7xl mx-auto px-4 py-8">
+        <header class="mb-10">
+            <h1 id="ui-title" class="text-4xl font-black text-emerald-950 mb-3 tracking-tight">Global Budget Kitchen</h1>
+            <p id="ui-subtitle" class="text-emerald-700 font-medium text-lg">Curated Base Recipes. 3 Styles Each. Detailed Prep.</p>
+        </header>
+
+        <div class="flex flex-col lg:flex-row gap-6 mb-10">
+            <input type="text" id="searchInput" onkeyup="renderGrid()" placeholder="Search recipes..." class="flex-grow p-4 rounded-2xl border-2 border-emerald-50 outline-none shadow-sm">
+            <select id="countryFilter" onchange="renderGrid()" class="p-4 rounded-2xl border-2 border-emerald-50 bg-white font-bold outline-none cursor-pointer shadow-sm">
+                <option value="all" id="ui-all-countries">All Countries</option>
+                <option value="Vietnam">Vietnam</option><option value="Japan">Japan</option>
+                <option value="Italy">Italy</option><option value="Mexico">Mexico</option>
+            </select>
+        </div>
+
+        <div id="recipeGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"></div>
+    </main>
+
+    <!-- GUIDE VIEW -->
+    <div id="guidePage" class="hidden min-h-screen bg-white">
+        <div class="max-w-4xl mx-auto px-4 py-8">
+            <div class="flex justify-between items-center mb-8">
+                <button onclick="closeGuide()" class="flex items-center gap-2 text-emerald-600 font-bold hover:gap-4 transition-all"><i class="fas fa-arrow-left"></i> <span id="ui-back">Back</span></button>
+                <div class="flex items-center gap-3 bg-cyan-50 px-4 py-2 rounded-full border border-cyan-100 shadow-sm">
+                    <i class="fas fa-leaf text-cyan-600"></i>
+                    <span class="text-xs font-black text-cyan-700 uppercase tracking-tighter" id="ui-healthy-mode">Healthy Mode</span>
+                    <label class="switch"><input type="checkbox" id="healthyToggle" onchange="toggleHealthyView()"><span class="slider"></span></label>
+                </div>
+            </div>
+            <div id="guideContent"></div>
+        </div>
+    </div>
+
+    <!-- AI BUTTON -->
+    <button onclick="toggleAI()" class="fixed bottom-6 right-6 w-16 h-16 bg-emerald-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-transform z-[1001]"><i class="fas fa-robot text-3xl"></i></button>
+    <div id="ai-window" class="flex"><div class="bg-emerald-900 p-4 text-white font-black flex justify-between items-center shrink-0"><span>FOOD-NOMENAL AI</span><button onclick="toggleAI()"><i class="fas fa-times"></i></button></div><div id="chatHistory" class="flex-grow p-4 overflow-y-auto bg-gray-50"></div><div class="p-4 border-t bg-white flex gap-2"><input type="text" id="aiInput" placeholder="Ask..." class="flex-grow p-2 bg-gray-100 rounded-xl outline-none"><button onclick="sendToAI()" class="bg-emerald-600 text-white w-10 h-10 rounded-xl flex items-center justify-center"><i class="fas fa-paper-plane"></i></button></div></div>
+
+    <script>
+        const GEMINI_API_KEY = "PASTE_YOUR_KEY_HERE"; 
+        let currentCat = 'all'; let currentLoc = 'us'; let currentLang = 'en'; let activeRecipeId = null;
+
+        const uiStrings = {
+            en: { title: "Global Budget Kitchen", subtitle: "Curated Base Recipes. 3 Styles Each.", search: "Search recipes...", allCountries: "All Countries", back: "Back", checklist: "Ingredients Checklist", prep: "Preparation Steps", instructions: "Cooking Instructions", cost: "Est. Cost", hack: "Budget Hack", allergy: "Allergy Warning", healthy: "Healthy Option", styleSelect: "Select Style:", stylesAvailable: "3 styles available" },
+            vn: { title: "Bếp Ăn Tiết Kiệm", subtitle: "Món ăn chọn lọc. 3 phong cách. Sơ chế chi tiết.", search: "Tìm món ăn...", allCountries: "Tất cả quốc gia", back: "Quay lại", checklist: "Danh sách nguyên liệu", prep: "Các bước sơ chế", instructions: "Các bước chế biến", cost: "Giá tiền", hack: "Mẹo tiết kiệm", allergy: "Dị ứng", healthy: "Lựa chọn Healthy", styleSelect: "Chọn phong cách:", stylesAvailable: "Có 3 cách chế biến" },
+            jp: { title: "世界の節約キッチン", subtitle: "厳選レシピ。3つのスタイル。丁寧な下準備。", search: "検索...", allCountries: "すべての国", back: "戻る", checklist: "材料チェックリスト", prep: "下準備の手順", instructions: "調理の手順", cost: "費用", hack: "節約術", allergy: "アレルギー", healthy: "健康重視", styleSelect: "スタイルを選択:", stylesAvailable: "3つのスタイルが選べます" }
+        };
+
+        const countryNames = {
+            en: { Vietnam: "Vietnam", Japan: "Japan", Italy: "Italy", Mexico: "Mexico", India: "India" },
+            vn: { Vietnam: "Việt Nam", Japan: "Nhật Bản", Italy: "Ý", Mexico: "Mexico", India: "Ấn Độ" },
+            jp: { Vietnam: "ベトナム", Japan: "日本", Italy: "イタリア", Mexico: "メキシコ", India: "インド" }
+        };
+
+        const config = { us: { currency: "$", mult: 1, native: null }, vn: { currency: "₫", mult: 25000, native: "vn" }, jp: { currency: "¥", mult: 155, native: "jp" } };
+
+        const recipes = [
+            { id: 1, country: "Vietnam", name: { en: "Beef Pho", vn: "Phở Bò", jp: "牛フォー" }, basePrice: 1.8 },
+            { id: 2, country: "Japan", name: { en: "Teriyaki Chicken", vn: "Gà Teriyaki", jp: "鶏の照り焼き" }, basePrice: 1.5 },
+            { id: 3, country: "Italy", name: { en: "Carbonara", vn: "Mì Ý Carbonara", jp: "カルボナーラ" }, basePrice: 1.2 },
+            { id: 4, country: "Mexico", name: { en: "Street Tacos", vn: "Taco Đường Phố", jp: "ストリートタコス" }, basePrice: 1.1 },
+            { id: 5, country: "Vietnam", name: { en: "Banh Mi", vn: "Bánh Mì", jp: "バインミー" }, basePrice: 0.9 },
+            { id: 6, country: "Japan", name: { en: "Miso Ramen", vn: "Mì Ramen Miso", jp: "味噌ラーメン" }, basePrice: 1.4 },
+            { id: 7, country: "Italy", name: { en: "Aglio e Olio", vn: "Mì Ý Tỏi Dầu", jp: "アーリオ・オーリオ" }, basePrice: 0.7 }
+        ];
+
+        function getStylesForRecipe(r) {
+            const isPho = r.name.en.includes("Pho");
+            const isTeriyaki = r.name.en.includes("Teriyaki");
+
+            return [
+                {
+                    styleName: { en: "Traditional Style", vn: "Cách Nấu Truyền Thống", jp: "伝統的な調理法" },
+                    hack: { en: "Char aromatics for deep flavor.", vn: "Nướng hành gừng cho thơm nước.", jp: "香辛料を焼いてコクを出す。" },
+                    ingredients: { 
+                        en: isPho ? ["Fresh Rice noodles (Bánh Phở)", "Beef flank", "Pho Spices (Star Anise, Cinnamon, Cloves, Cardamom)", "Aromatics (Charred Onion, Ginger)"] : isTeriyaki ? ["Chicken Thighs", "Authentic Mirin", "Premium Soy Sauce", "Fresh Ginger"] : ["Authentic Base", "Fresh Protein", "Local Herbs"],
+                        vn: isPho ? ["Bánh Phở tươi", "Nạm bò", "Bộ gia vị Phở (Hoa hồi, Quế, Đinh hương, Thảo quả)", "Gia vị nướng (Hành tây, Gừng)"] : ["Thịt đùi gà", "Rượu Mirin", "Nước tương hảo hạng", "Gừng tươi"],
+                        jp: isPho ? ["ライスヌードル", "牛バラ肉", "スパイス (八角、シナモン、クローブ、カルダモン)", "香味野菜 (焼き玉ねぎ、生姜)"] : ["鶏もも肉", "みりん", "高級醤油", "生生姜"]
+                    },
+                    prep: { en: ["Soak bones for 1 hour to remove blood.", "Char onion and ginger on fire until skin is black."], vn: ["Ngâm xương 1 tiếng để sạch tiết.", "Nướng hành gừng cho đến khi cháy vỏ."], jp: ["血抜きのため骨を1時間浸す。", "玉ねぎと生姜を黒くなるまで焼く。"] },
+                    steps: { en: ["Simmer broth for 8 hours.", "Skim fat regularly.", "Assemble with raw beef."], vn: ["Ninh nước dùng 8 tiếng.", "Hớt váng mỡ thường xuyên.", "Xếp thịt bò sống và chan nước."], jp: ["スープを8時間煮込む。", "こまめにアクを取る。", "生の牛肉を盛り付ける。"] },
+                    allergy: { en: "Beef, Fish sauce", vn: "Thịt bò, Nước mắm", jp: "牛肉、魚醤" },
+                    healthy: { en: "Skim all fat from the surface of the broth.", vn: "Hớt sạch mỡ béo trên nước dùng.", jp: "スープの表面の油をすべて取り除く。" }
+                },
+                {
+                    styleName: { en: "Quick & Easy (30 Mins)", vn: "Nhanh & Gọn (30 Phút)", jp: "簡単・時短（30分）" },
+                    hack: { en: "Use store-bought stock cubes.", vn: "Dùng hạt nêm hoặc nước dùng đóng hộp.", jp: "市販のスープの素を活用。" },
+                    ingredients: { 
+                        en: isPho ? ["Dry Rice noodles", "Thinly sliced beef", "Instant Pho Spice Mix (Powder)", "Beef Stock Cubes"] : isTeriyaki ? ["Chicken Breast", "Soy Sauce", "Honey", "Garlic Powder"] : ["Instant Noodles", "Canned Protein", "Dried Herbs"],
+                        vn: isPho ? ["Bánh phở khô", "Thịt bò thái mỏng", "Gia vị phở túi lọc", "Viên súp bò"] : ["Ức gà", "Nước tương", "Mật ong", "Bột tỏi"],
+                        jp: isPho ? ["乾麺", "牛薄切り肉", "インスタントパウダー", "ビーフストック"] : ["鶏むね肉", "醤油", "蜂蜜", "ガーリックパウダー"]
+                    },
+                    prep: { en: ["Boil water in a kettle.", "Thinly slice meat while frozen."], vn: ["Đun nước bằng ấm siêu tốc.", "Thái thịt khi còn hơi đông để mỏng."], jp: ["ケトルでお湯を沸かす。", "肉を半解凍で薄く切る。"] },
+                    steps: { en: ["Dissolve stock.", "Boil noodles for 5 mins.", "Flash cook beef."], vn: ["Hòa tan nước dùng.", "Luộc phở 5 phút.", "Chần thịt bò."], jp: ["スープを溶かす。", "麺を5分茹でる。", "肉をさっと茹でる。"] },
+                    allergy: { en: "MSG, Preservatives", vn: "Bột ngọt, Chất bảo quản", jp: "化学調味料含有" },
+                    healthy: { en: "Add extra bean sprouts and cabbage for fiber.", vn: "Thêm nhiều giá đỗ và bắp cải.", jp: "もやしとキャベツを多めに追加。" }
+                },
+                {
+                    styleName: { en: "Gourmet / High Nutrition", vn: "Cao Cấp / Dinh Dưỡng", jp: "ヘルシー・グルメ" },
+                    hack: { en: "Use grass-fed meat and sea salt.", vn: "Dùng thịt bò nạc và muối biển.", jp: "牧草牛と海塩を使用。" },
+                    ingredients: { en: ["Organic Protein", "Natural Rock Salt", "Alternative Grains"], vn: ["Đạm hữu cơ", "Muối đá tự nhiên", "Ngũ cốc nguyên cám"], jp: ["オーガニック肉", "天然岩塩", "代替穀物"] },
+                    prep: { en: ["Hand-grind whole spices.", "Cold-press aromatic oils."], vn: ["Tự giã gia vị hạt.", "Ép dầu gia vị lạnh."], jp: ["スパイスを手で挽く。", "香味油を冷圧搾する。"] },
+                    steps: { en: ["Slow-cook at low temp.", "Season with sea salt.", "Garnish with microgreens."], vn: ["Nấu chậm nhiệt độ thấp.", "Nêm bằng muối biển.", "Trình bày với rau mầm."], jp: ["低温でじっくり調理。", "海塩で味付け。", "スプラウトで飾る。"] },
+                    allergy: { en: "None additional", vn: "Không có thêm", jp: "特になし" },
+                    healthy: { en: "Zero added sugar, zero processed oil.", vn: "Không thêm đường, không dầu tinh luyện.", jp: "砂糖・油不使用。" }
+                }
+            ];
+        }
+
+        function translateUI() {
+            const lang = currentLang === 'native' ? config[currentLoc].native : 'en';
+            const d = uiStrings[lang];
+            document.getElementById('ui-title').innerText = d.title;
+            document.getElementById('ui-subtitle').innerText = d.subtitle;
+            document.getElementById('searchInput').placeholder = d.search;
+            document.getElementById('ui-all-countries').innerText = d.allCountries;
+            document.getElementById('ui-back').innerText = d.back;
+            document.getElementById('ui-healthy-mode').innerText = d.healthy;
+        }
+
+        function toggleHealthyView() {
+            const box = document.getElementById('healthyBox');
+            if (box) box.classList.toggle('hidden', !document.getElementById('healthyToggle').checked);
+        }
+
+        function openGuide(id, styleIdx = 0) {
+            activeRecipeId = id;
+            const r = recipes.find(x => x.id === id);
+            const styleList = getStylesForRecipe(r);
+            const style = styleList[styleIdx];
+            const loc = config[currentLoc];
+            const lang = currentLang === 'native' ? loc.native : 'en';
+            const d = uiStrings[lang];
+            const price = (r.basePrice * loc.mult);
+            const formattedPrice = loc.currency === '₫' ? price.toLocaleString() + '₫' : loc.currency + price.toFixed(2);
+
+            const isHealthyActive = document.getElementById('healthyToggle').checked;
+            const healthyClass = isHealthyActive ? "" : "hidden";
+
+            document.getElementById('mainContent').classList.add('hidden');
+            document.getElementById('guidePage').classList.remove('hidden');
+            window.scrollTo(0,0);
+
+            document.getElementById('guideContent').innerHTML = `
+                <div class="flex flex-col md:flex-row justify-between mb-8 gap-4">
+                    <div>
+                        <span class="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-black uppercase">${countryNames[lang][r.country]}</span>
+                        <h2 class="text-4xl font-black text-emerald-950 mt-4 leading-tight">${r.name[lang] || r.name.en}</h2>
+                        
+                        <div class="mt-4 p-4 bg-white border-2 border-emerald-100 rounded-2xl shadow-sm">
+                            <p class="text-[10px] font-black text-emerald-500 uppercase mb-2">${d.styleSelect}</p>
+                            <select onchange="openGuide(${id}, this.value)" class="w-full bg-emerald-50 p-2 rounded-xl text-sm font-bold text-emerald-900 outline-none">
+                                ${styleList.map((s, i) => `<option value="${i}" ${i == styleIdx ? 'selected' : ''}>${s.styleName[lang] || s.styleName.en}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="bg-emerald-900 text-white p-5 rounded-3xl text-center min-w-[140px] shadow-xl h-fit">
+                        <p class="text-[10px] font-bold opacity-60 uppercase">${d.cost}</p>
+                        <p class="text-2xl font-black">${formattedPrice}</p>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-10">
+                    <div class="md:col-span-1">
+                        <h4 class="font-black text-emerald-900 uppercase text-sm mb-4 border-b-2 border-emerald-100 pb-2">${d.checklist}</h4>
+                        ${style.ingredients[lang].map(ing => `<label class="flex items-center gap-3 p-2 hover:bg-emerald-50 rounded-xl cursor-pointer"><input type="checkbox" class="accent-emerald-600 w-4 h-4"><span class="text-gray-700 font-medium">${ing}</span></label>`).join('')}
+                        <div class="mt-8 bg-amber-50 p-4 rounded-2xl border-l-4 border-amber-400"><h5 class="text-[10px] font-black uppercase text-amber-900 mb-1">${d.hack}</h5><p class="text-amber-800 text-xs italic">"${style.hack[lang]}"</p></div>
+                        <div id="healthyBox" class="${healthyClass} mt-4 bg-cyan-50 p-4 rounded-2xl border-l-4 border-cyan-400"><h5 class="text-[10px] font-black uppercase text-cyan-900 mb-1">${d.healthy}</h5><p class="text-cyan-800 text-xs italic">"${style.healthy[lang]}"</p></div>
+                        <div class="mt-4 bg-red-50 p-4 rounded-2xl border-l-4 border-red-400"><h5 class="text-[10px] font-black uppercase text-red-900 mb-1">${d.allergy}</h5><p class="text-red-800 text-xs font-bold uppercase tracking-tighter">${style.allergy[lang]}</p></div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <h4 class="font-black text-emerald-900 uppercase text-sm mb-4 border-b-2 border-emerald-100 pb-2">${d.prep}</h4>
+                        <div class="space-y-4 mb-8">
+                            ${style.prep[lang].map(s => `<div class="flex gap-4"><i class="fas fa-utensils text-emerald-300 mt-1"></i><p class="text-gray-600 text-sm italic">${s}</p></div>`).join('')}
+                        </div>
+                        <h4 class="font-black text-emerald-900 uppercase text-sm mb-4 border-b-2 border-emerald-100 pb-2">${d.instructions}</h4>
+                        <div class="space-y-6">
+                            ${style.steps[lang].map((s, i) => `<div class="flex gap-4"><span class="flex-shrink-0 w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-md">${i+1}</span><p class="text-gray-700 font-medium pt-1">${s}</p></div>`).join('')}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderGrid() {
+            const s = document.getElementById('searchInput').value.toLowerCase();
+            const country = document.getElementById('countryFilter').value;
+            const loc = config[currentLoc];
+            const lang = currentLang === 'native' ? loc.native : 'en';
+            const d = uiStrings[lang];
+
+            document.getElementById('recipeGrid').innerHTML = recipes
+                .filter(r => (r.name[lang] || r.name.en).toLowerCase().includes(s) && (country === 'all' || r.country === country))
+                .map(r => {
+                    const price = (r.basePrice * loc.mult);
+                    const formattedPrice = loc.currency === '₫' ? price.toLocaleString() + '₫' : loc.currency + price.toFixed(2);
+                    return `
+                    <div class="recipe-card" onclick="openGuide(${r.id})">
+                        <div class="flex justify-between mb-4">
+                            <div class="icon-box w-10 h-10 bg-emerald-50 text-emerald-700 rounded-xl flex items-center justify-center shadow-sm"><i class="fas fa-utensils"></i></div>
+                            <div class="price-badge bg-emerald-900 text-white px-3 py-1 rounded-xl text-[10px] font-black">${formattedPrice}</div>
+                        </div>
+                        
+                        <!-- COUNTRY BADGE -->
+                        <div class="country-badge text-[9px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-md inline-block mb-2 uppercase tracking-tighter transition-colors">
+                            ${countryNames[lang][r.country]}
+                        </div>
+
+                        <h3 class="text-xl font-black text-emerald-950 mb-1 line-clamp-1">${r.name[lang] || r.name.en}</h3>
+                        <p class="card-desc text-xs text-gray-400 italic mt-auto">${d.stylesAvailable}</p>
+                    </div>`;
+                }).join('');
+        }
+
+        function toggleLanguage() { currentLang = (currentLang === 'en') ? 'native' : 'en'; document.getElementById('currentLangLabel').innerText = currentLang.toUpperCase(); translateUI(); renderGrid(); if(activeRecipeId) openGuide(activeRecipeId); }
+        function updateLocation() { currentLoc = document.getElementById('locationSelect').value; const lt = document.getElementById('langToggleContainer'); if(config[currentLoc].native) lt.classList.remove('hidden'); else { lt.classList.add('hidden'); currentLang='en'; } translateUI(); renderGrid(); if(activeRecipeId) openGuide(activeRecipeId); }
+        function closeGuide() { activeRecipeId = null; document.getElementById('mainContent').classList.remove('hidden'); document.getElementById('guidePage').classList.add('hidden'); }
+        function setCategory(c) { currentCat = c; document.querySelectorAll('.category-pill').forEach(b => b.classList.remove('active')); document.getElementById(`cat-${c}`).classList.add('active'); renderGrid(); }
+        function toggleAI() { const w = document.getElementById('ai-window'); w.style.display = (w.style.display === 'flex') ? 'none' : 'flex'; }
+
+        translateUI();
+        renderGrid();
+    </script>
+</body>
+</html>
